@@ -1,0 +1,56 @@
+name: Bot sorties
+
+on:
+  schedule:
+    - cron: "17 6,18 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: bot-sorties
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Lancer le bot (un passage)
+        run: npm run once
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          SALON_FILMS_SERIES: ${{ secrets.SALON_FILMS_SERIES }}
+          SALON_JEUX: ${{ secrets.SALON_JEUX }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
+          TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
+          JOURS_A_VENIR: ${{ vars.JOURS_A_VENIR }}
+          TOP_FILMS: ${{ vars.TOP_FILMS }}
+          TOP_SERIES: ${{ vars.TOP_SERIES }}
+          TOP_JEUX: ${{ vars.TOP_JEUX }}
+          INCLURE_NOUVELLES_SAISONS: ${{ vars.INCLURE_NOUVELLES_SAISONS }}
+          PLATEFORMES_JEUX: ${{ vars.PLATEFORMES_JEUX }}
+
+      - name: Sauvegarder l'historique des publications
+        if: always()
+        run: |
+          git config user.name "bot-sorties"
+          git config user.email "bot-sorties@users.noreply.github.com"
+          git add data/state.json 2>/dev/null || exit 0
+          git diff --staged --quiet && echo "Rien de nouveau" && exit 0
+          git commit -m "Historique mis à jour"
+          git push
